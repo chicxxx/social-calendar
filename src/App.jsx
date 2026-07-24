@@ -76,7 +76,7 @@ async function callClaude(body) {
     const res = await fetch("/api/claude", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, ...body }),
+      body: JSON.stringify({ model: "claude-sonnet-5", max_tokens: 1000, ...body }),
     });
     rawText = await res.text();
     if (!res.ok) throw new Error(`HTTP ${res.status} — ${rawText.slice(0,300)}`);
