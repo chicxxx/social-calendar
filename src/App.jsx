@@ -1444,6 +1444,106 @@ function PostCard({ post, brands, onClick, onEdit, onDelete, onReschedule }) {
   );
 }
 
+// ── CSV export helper ────────────────────────────────────────────────────
+function exportPostsCsv(posts, brands, label) {
+  const esc = v => `"${String(v ?? "").replace(/"/g,'""')}"`;
+  const header = ["Date","Platform","Brand","Country","Tone","Caption","CTA","Hashtags"];
+  const rows = posts.map(p => {
+    const brand = brands.find(b=>b.id===p.brandId);
+    const opt = p.result?.captions?.[0] || {};
+    return [
+      p.date,
+      p.platform,
+      brand?.name || "",
+      p.country,
+      p.tone,
+      opt.caption || "",
+      opt.cta || "",
+      (opt.hashtags||[]).map(h=>"#"+h).join(" "),
+    ].map(esc).join(",");
+  });
+  const csv = [header.map(esc).join(","), ...rows].join("\n");
+  const blob = new Blob([csv], { type:"text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `social-calendar-posts-${label}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ── All Posts Panel ───────────────────────────────────────────────────────
+function AllPostsPanel({ posts, brands, onPostClick, onEdit, onDelete, onReschedule }) {
+  const [filterY, setFilterY] = useState("all");
+  const [filterM, setFilterM] = useState("all");
+
+  const years = [...new Set(posts.map(p => new Date(p.date).getFullYear()))].sort((a,b)=>b-a);
+
+  const filtered = posts.filter(p => {
+    const d = new Date(p.date);
+    if (filterY !== "all" && d.getFullYear() !== Number(filterY)) return false;
+    if (filterM !== "all" && d.getMonth() !== Number(filterM)) return false;
+    return true;
+  }).sort((a,b)=>new Date(a.date)-new Date(b.date));
+
+  const filterLabel = () => {
+    const y = filterY==="all" ? "all-years" : filterY;
+    const m = filterM==="all" ? "all-months" : MONTHS[Number(filterM)];
+    return `${m}-${y}`.toLowerCase().replace(/\s+/g,"-");
+  };
+
+  return (
+    <div>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
+        marginBottom:18, flexWrap:"wrap", gap:12 }}>
+        <h2 style={{ margin:0, fontFamily:"'Playfair Display',serif", fontSize:22, color:P.darkGreen }}>
+          All Scheduled Posts
+        </h2>
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
+          <select value={filterM} onChange={e=>setFilterM(e.target.value)} style={{
+            padding:"8px 10px", borderRadius:8, border:`1.5px solid ${P.lightGold}`, background:P.white,
+            fontFamily:"'DM Sans',sans-serif", fontSize:12, color:P.darkText, outline:"none" }}>
+            <option value="all">All months</option>
+            {MONTHS.map((m,i)=><option key={m} value={i}>{m}</option>)}
+          </select>
+          <select value={filterY} onChange={e=>setFilterY(e.target.value)} style={{
+            padding:"8px 10px", borderRadius:8, border:`1.5px solid ${P.lightGold}`, background:P.white,
+            fontFamily:"'DM Sans',sans-serif", fontSize:12, color:P.darkText, outline:"none" }}>
+            <option value="all">All years</option>
+            {years.map(y=><option key={y} value={y}>{y}</option>)}
+          </select>
+          <button onClick={()=>exportPostsCsv(filtered, brands, filterLabel())}
+            disabled={filtered.length===0}
+            style={{ padding:"8px 16px", borderRadius:8, border:"none",
+              background:filtered.length===0?P.muted:P.darkGreen, color:P.cream,
+              cursor:filtered.length===0?"default":"pointer", fontFamily:"'DM Sans',sans-serif",
+              fontSize:12, fontWeight:700, whiteSpace:"nowrap" }}>
+            ⬇ Export CSV
+          </button>
+        </div>
+      </div>
+
+      {posts.length===0 ? (
+        <p style={{ color:P.muted, fontFamily:"'DM Sans',sans-serif", fontSize:14 }}>
+          No posts yet — head to <strong>New Post</strong>.
+        </p>
+      ) : filtered.length===0 ? (
+        <p style={{ color:P.muted, fontFamily:"'DM Sans',sans-serif", fontSize:14 }}>
+          No posts match this filter.
+        </p>
+      ) : (
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))", gap:14 }}>
+          {filtered.map(p=>
+            <PostCard key={p.id} post={p} brands={brands} onClick={onPostClick}
+              onEdit={onEdit} onDelete={onDelete} onReschedule={onReschedule} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Root ──────────────────────────────────────────────────────────────────
 export default function App() {
   const [tab,     setTab]     = useState("brands");
@@ -1632,20 +1732,8 @@ export default function App() {
             </div>
           )}
           {tab==="posts" && (
-            <div>
-              <h2 style={{ margin:"0 0 18px", fontFamily:"'Playfair Display',serif", fontSize:22, color:P.darkGreen }}>
-                All Scheduled Posts
-              </h2>
-              {posts.length===0
-                ? <p style={{ color:P.muted, fontFamily:"'DM Sans',sans-serif", fontSize:14 }}>
-                    No posts yet — head to <strong>New Post</strong>.
-                  </p>
-                : <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))", gap:14 }}>
-                    {[...posts].sort((a,b)=>new Date(a.date)-new Date(b.date)).map(p=>
-                      <PostCard key={p.id} post={p} brands={brands} onClick={setSelPost}
-                        onEdit={setEditPost} onDelete={handleDeletePost} onReschedule={handleReschedulePost} />)}
-                  </div>}
-            </div>
+            <AllPostsPanel posts={posts} brands={brands} onPostClick={setSelPost}
+              onEdit={setEditPost} onDelete={handleDeletePost} onReschedule={handleReschedulePost} />
           )}
         </div>
       </div>
