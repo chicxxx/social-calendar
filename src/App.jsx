@@ -169,25 +169,23 @@ async function fetchLiveNews(query) {
     const res = await fetch("/api/agentai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "search_results", params: { query } }),
+      body: JSON.stringify({
+        action: "get_search_results",
+        params: { search_engine: "google", query, num_posts: 6 },
+      }),
     });
     const rawText = await res.text();
     if (!res.ok) throw new Error(`HTTP ${res.status} — ${rawText.slice(0,200)}`);
     const data = JSON.parse(rawText);
     if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
 
-    // agent.ai's response shape can vary by action/version — try the common spots.
-    const raw =
-      data.response?.results ||
-      data.results ||
-      data.response ||
-      [];
-    const list = Array.isArray(raw) ? raw : [];
+    // Documented shape: { status, response: { organic_results: [{title, link, snippet, ...}] } }
+    const list = data.response?.organic_results || [];
 
     return list.slice(0, 6).map(item => ({
-      title:   item.title || item.name || item.headline || "Untitled",
-      url:     item.url || item.link || item.source_url || "",
-      snippet: item.snippet || item.description || item.summary || "",
+      title:   item.title || "Untitled",
+      url:     item.link || "",
+      snippet: item.snippet || "",
     })).filter(item => item.title !== "Untitled" || item.url);
   } catch (e) {
     console.warn("Live news fetch skipped:", e.message);
