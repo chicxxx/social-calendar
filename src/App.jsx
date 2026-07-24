@@ -114,6 +114,16 @@ const platformDesc = {
 };
 
 // ── Caption generation ────────────────────────────────────────────────────
+// Shared writing rules injected into every AI-generated prompt so output reads
+// like a real person wrote it, not a generic AI assistant.
+const HUMANIZE_RULES = `Writing rules — follow strictly:
+- Write like a real person who knows this brand/niche, not like an AI assistant summarizing a topic.
+- No AI-cliché phrases: avoid "elevate", "unlock", "dive into", "in today's world", "game-changer", "seamless", "unleash", "embark on", "nestled", "boasts", "whether you're... or...", "in a world where", "it's not just X, it's Y", "let's explore", "picture this".
+- No em dashes (—) as a stylistic tic. Use periods or commas instead.
+- Vary sentence length. Short sentences are fine. Avoid the "3-item rule of three" pattern in every line.
+- Be specific and concrete, not vague and aspirational. Ground it in real, sensory detail rather than generic adjectives.
+- Sound like someone who actually runs this account, not a copywriter demoing tone options.`;
+
 async function generateAllCaptions(b64, mediaType, platform, toneId, country, brand) {
   const [toneB, toneC] = complementTones[toneId] || ["warm","bold"];
 
@@ -135,6 +145,8 @@ Target audience: ${brand.audience}`
     : "";
 
   const prompt = `You are a social media copywriter. Write humanized, non-AI-sounding copy.
+
+${HUMANIZE_RULES}
 
 ${brandContext}
 
@@ -217,13 +229,13 @@ async function generateResearch(platform, country, brand, region, topic, account
   const trendsRaw = await callClaude({
     max_tokens: 1800,
     messages: [{ role: "user", content:
-      `Social media strategist. Platform: ${platform}. Location: ${loc}. ${ctx}\n\nRespond with ONLY this JSON:\n{"audience_insights":"2 sentences about what this specific audience in ${loc} engages with on ${platform}","best_posting_times":{"weekday":"best day","time":"best local time","note":"one reason"},"trending_topics":[{"topic":"topic name","why":"why trending for ${loc} and this niche","content_angle":"specific ready-to-use post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"}],"competitor_insights":{"observation":"what similar accounts in this space do well on ${platform}","gap":"a content opportunity not yet being used in this niche"}}` }],
+      `Social media strategist. Platform: ${platform}. Location: ${loc}. ${ctx}\n\n${HUMANIZE_RULES}\nWrite every text field below like a sharp human strategist talking to a colleague, not like an AI report.\n\nRespond with ONLY this JSON:\n{"audience_insights":"2 sentences about what this specific audience in ${loc} engages with on ${platform}","best_posting_times":{"weekday":"best day","time":"best local time","note":"one reason"},"trending_topics":[{"topic":"topic name","why":"why trending for ${loc} and this niche","content_angle":"specific ready-to-use post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"}],"competitor_insights":{"observation":"what similar accounts in this space do well on ${platform}","gap":"a content opportunity not yet being used in this niche"}}` }],
   });
 
   const pillarsRaw = await callClaude({
     max_tokens: 1800,
     messages: [{ role: "user", content:
-      `Social media strategist. Platform: ${platform}. Location: ${loc}. ${ctx}\n\nRespond with ONLY this JSON:\n{"content_pillars":[{"pillar":"pillar name","description":"what this covers","post_ideas":["specific idea 1","specific idea 2","specific idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]}],"hashtag_strategy":{"niche":["5 niche hashtags specific to ${loc} and this topic no hash symbol"],"mid":["5 mid-range hashtags no hash symbol"],"broad":["5 broad reach hashtags no hash symbol"]},"caption_starters":["hook opening line 1 for this audience","hook line 2","hook line 3","hook line 4","hook line 5"]}` }],
+      `Social media strategist. Platform: ${platform}. Location: ${loc}. ${ctx}\n\n${HUMANIZE_RULES}\nWrite every text field below like a sharp human strategist talking to a colleague, not like an AI report.\n\nRespond with ONLY this JSON:\n{"content_pillars":[{"pillar":"pillar name","description":"what this covers","post_ideas":["specific idea 1","specific idea 2","specific idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]}],"hashtag_strategy":{"niche":["5 niche hashtags specific to ${loc} and this topic no hash symbol"],"mid":["5 mid-range hashtags no hash symbol"],"broad":["5 broad reach hashtags no hash symbol"]},"caption_starters":["hook opening line 1 for this audience","hook line 2","hook line 3","hook line 4","hook line 5"]}` }],
   });
 
   const newsQuery = [topic, brand?.name, region || country, "social media trends"].filter(Boolean).join(" ");
