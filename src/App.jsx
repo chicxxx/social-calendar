@@ -124,12 +124,24 @@ Brand voice: ${brand.voice}
 Target audience: ${brand.audience}`
     : "";
 
+  // Pull a handful of live search results so captions can reference what's
+  // actually trending right now, not just Claude's training knowledge.
+  const trendQuery = [brand?.name, country, platform, "social media trends"].filter(Boolean).join(" ");
+  const liveTrends = await fetchLiveNews(trendQuery);
+  const trendContext = liveTrends.length
+    ? `Current live search results for context (use these to reflect what's actually trending right now, don't just quote them):\n${
+        liveTrends.slice(0,4).map(t => `- ${t.title}${t.snippet ? `: ${t.snippet}` : ""}`).join("\n")
+      }`
+    : "";
+
   const prompt = `You are a social media copywriter. Write humanized, non-AI-sounding copy.
 
 ${brandContext}
 
 Platform: ${platformDesc[platform]}
 Audience country: ${country}
+
+${trendContext}
 
 Look at this image and write 3 caption options.
 Option A tone: ${toneDesc[toneId]}
@@ -150,6 +162,7 @@ Respond with ONLY this JSON and nothing else:
 }`;
 
   const raw = await callClaude({
+    max_tokens: 1800,
     messages: [{
       role: "user",
       content: [
@@ -1112,7 +1125,7 @@ function UploadFlow({ brands, onAdd }) {
       setStep("Reading image…");
       // Extract raw base64 from the stored data URL (strip the "data:image/...;base64," prefix)
       const b64 = file.dataUrl.split(",")[1];
-      setStep("Generating 3 captions…");
+      setStep("Checking live trends…");
       const result = await generateAllCaptions(b64, file.type, platform, tone, country, brand);
       onAdd({ id:Date.now(), date, platform, tone, country, brandId:brand?.id, previewUrl:preview, result });
       setFile(null); setPreview(null); setDate(today);
