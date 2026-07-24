@@ -161,6 +161,40 @@ Respond with ONLY this JSON and nothing else:
   return extractJSON(raw);
 }
 
+// ── Live news / sources via agent.ai ───────────────────────────────────────
+// Calls the /api/agentai proxy. Returns a normalized array of {title, url, snippet}
+// or [] on any failure — live sources are a bonus, never block the research flow.
+async function fetchLiveNews(query) {
+  try {
+    const res = await fetch("/api/agentai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "search_results", params: { query } }),
+    });
+    const rawText = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status} — ${rawText.slice(0,200)}`);
+    const data = JSON.parse(rawText);
+    if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+
+    // agent.ai's response shape can vary by action/version — try the common spots.
+    const raw =
+      data.response?.results ||
+      data.results ||
+      data.response ||
+      [];
+    const list = Array.isArray(raw) ? raw : [];
+
+    return list.slice(0, 6).map(item => ({
+      title:   item.title || item.name || item.headline || "Untitled",
+      url:     item.url || item.link || item.source_url || "",
+      snippet: item.snippet || item.description || item.summary || "",
+    })).filter(item => item.title !== "Untitled" || item.url);
+  } catch (e) {
+    console.warn("Live news fetch skipped:", e.message);
+    return [];
+  }
+}
+
 // ── Research ────────────────────────────────────────────────────────────────
 async function generateResearch(platform, country, brand, region, topic, account) {
   const loc        = region  ? `${region}, ${country}` : country;
@@ -179,7 +213,10 @@ async function generateResearch(platform, country, brand, region, topic, account
       `Social media strategist. Platform: ${platform}. Location: ${loc}. ${ctx}\n\nRespond with ONLY this JSON:\n{"content_pillars":[{"pillar":"pillar name","description":"what this covers","post_ideas":["specific idea 1","specific idea 2","specific idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]}],"hashtag_strategy":{"niche":["5 niche hashtags specific to ${loc} and this topic no hash symbol"],"mid":["5 mid-range hashtags no hash symbol"],"broad":["5 broad reach hashtags no hash symbol"]},"caption_starters":["hook opening line 1 for this audience","hook line 2","hook line 3","hook line 4","hook line 5"]}` }],
   });
 
-  return { ...extractJSON(trendsRaw), ...extractJSON(pillarsRaw) };
+  const newsQuery = [topic, brand?.name, region || country, "social media trends"].filter(Boolean).join(" ");
+  const liveSources = await fetchLiveNews(newsQuery);
+
+  return { ...extractJSON(trendsRaw), ...extractJSON(pillarsRaw), live_sources: liveSources };
 }
 // ── UI Atoms ──────────────────────────────────────────────────────────────
 const lbl = { display:"block", marginBottom:7, fontSize:11, fontWeight:700,
@@ -880,6 +917,29 @@ function ResearchPanel({ brands }) {
               </p>
               <p style={{ margin:0, fontSize:14, lineHeight:1.7, color:P.cream,
                 fontFamily:"'DM Sans',sans-serif" }}>{data.audience_insights}</p>
+            </div>
+          )}
+
+          {/* Live sources (agent.ai) */}
+          {data.live_sources?.length > 0 && (
+            <div style={{ background:P.card, border:`1px solid ${P.border}`, borderRadius:14, padding:"18px 20px" }}>
+              <h3 style={{ margin:"0 0 12px", fontFamily:"'Playfair Display',serif", fontSize:16, color:P.darkGreen }}>
+                🌐 Live Sources
+              </h3>
+              <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+                {data.live_sources.map((s,i)=>(
+                  <a key={i} href={s.url||undefined} target="_blank" rel="noreferrer" style={{
+                    display:"block", background:P.cream, borderRadius:8, padding:"10px 14px",
+                    textDecoration:"none", cursor:s.url?"pointer":"default" }}>
+                    <p style={{ margin:"0 0 3px", fontSize:13, fontWeight:700, color:P.darkGreen,
+                      fontFamily:"'DM Sans',sans-serif" }}>{s.title}</p>
+                    {s.snippet && (
+                      <p style={{ margin:0, fontSize:12, color:P.muted,
+                        fontFamily:"'DM Sans',sans-serif", lineHeight:1.5 }}>{s.snippet}</p>
+                    )}
+                  </a>
+                ))}
+              </div>
             </div>
           )}
 
