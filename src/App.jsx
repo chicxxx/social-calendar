@@ -646,7 +646,7 @@ function CaptionCard({ opt, selected, onClick }) {
 }
 
 // ── Post Modal ────────────────────────────────────────────────────────────
-function PostModal({ post, brands, onClose }) {
+function PostModal({ post, brands, onClose, onEdit, onDelete }) {
   const [sel, setSel] = useState(0);
   if (!post) return null;
   const r   = post.result;
@@ -671,6 +671,18 @@ function PostModal({ post, brands, onClose }) {
             {pl && <Chip color={pl.color}>{pl.icon} {pl.label}</Chip>}
             {brand && <Chip color={brand.color}>{brand.emoji} {brand.name}</Chip>}
           </div>
+        </div>
+        <div style={{ padding:"14px 24px 0", display:"flex", gap:8, justifyContent:"flex-end" }}>
+          <button onClick={()=>onEdit(post)} style={{ padding:"6px 14px", borderRadius:8,
+            border:`1px solid ${P.lightGold}`, background:"none", cursor:"pointer",
+            fontFamily:"'DM Sans',sans-serif", fontSize:12, fontWeight:600, color:P.darkGreen }}>
+            ✏️ Edit
+          </button>
+          <button onClick={()=>{ if(window.confirm("Delete this post?")){ onDelete(post); } }} style={{
+            padding:"6px 14px", borderRadius:8, border:`1px solid ${P.redBorder}`, background:"none",
+            cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:12, fontWeight:600, color:P.red }}>
+            🗑️ Delete
+          </button>
         </div>
         <div style={{ padding:"20px 24px", display:"flex", flexDirection:"column", gap:18 }}>
           <p style={{ margin:0, fontSize:12, fontFamily:"'DM Sans',sans-serif", color:P.muted }}>
@@ -718,6 +730,115 @@ function PostModal({ post, brands, onClose }) {
               </div>
             </div>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Post Edit Modal ───────────────────────────────────────────────────────
+function PostEditModal({ post, onClose, onSave }) {
+  const [sel,     setSel]     = useState(0);
+  const [caption, setCaption] = useState("");
+  const [cta,     setCta]     = useState("");
+  const [hashtags,setHashtags]= useState("");
+  const [date,    setDate]    = useState("");
+  const [country, setCountry] = useState("");
+  const [platform,setPlatform]= useState("instagram");
+
+  useEffect(() => {
+    if (!post) return;
+    const opt = post.result?.captions?.[0] || {};
+    setSel(0);
+    setCaption(opt.caption || "");
+    setCta(opt.cta || "");
+    setHashtags((opt.hashtags || []).join(", "));
+    setDate(post.date);
+    setCountry(post.country);
+    setPlatform(post.platform);
+  }, [post]);
+
+  if (!post) return null;
+
+  const save = () => {
+    const captions = [...(post.result?.captions || [])];
+    captions[sel] = {
+      ...(captions[sel] || {}),
+      caption,
+      cta,
+      hashtags: hashtags.split(",").map(h=>h.trim().replace(/^#/,"")).filter(Boolean),
+    };
+    onSave({ ...post, date, country, platform, result: { ...post.result, captions } });
+  };
+
+  return (
+    <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.55)", zIndex:110,
+      display:"flex", alignItems:"center", justifyContent:"center", padding:16 }} onClick={onClose}>
+      <div style={{ background:P.white, borderRadius:20, width:"100%", maxWidth:520,
+        maxHeight:"92vh", overflowY:"auto", boxShadow:"0 20px 60px rgba(0,0,0,.28)", padding:"22px 24px" }}
+        onClick={e=>e.stopPropagation()}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
+          <h3 style={{ margin:0, fontFamily:"'Playfair Display',serif", fontSize:18, color:P.darkGreen }}>Edit Post</h3>
+          <button onClick={onClose} style={{ background:"none", border:"none", fontSize:16, cursor:"pointer", color:P.muted }}>✕</button>
+        </div>
+
+        <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+          {post.result?.captions?.length > 1 && (
+            <div>
+              <label style={lbl}>Which caption option to edit</label>
+              <div style={{ display:"flex", gap:6 }}>
+                {post.result.captions.map((c,i)=>(
+                  <button key={i} onClick={()=>{
+                    setSel(i);
+                    setCaption(c.caption||""); setCta(c.cta||"");
+                    setHashtags((c.hashtags||[]).join(", "));
+                  }} style={{ flex:1, padding:"7px 0", borderRadius:8, cursor:"pointer",
+                    border:`2px solid ${sel===i?P.gold:P.lightGold}`,
+                    background:sel===i?P.gold+"15":P.white, fontFamily:"'DM Sans',sans-serif",
+                    fontSize:12, fontWeight:700, color:P.darkGreen }}>
+                    Option {c.option || i+1}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <Input label="Caption" value={caption} onChange={setCaption} multiline rows={4} />
+          <Input label="CTA" value={cta} onChange={setCta} />
+          <Input label="Hashtags (comma-separated)" value={hashtags} onChange={setHashtags} multiline rows={2} />
+
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div>
+              <label style={lbl}>Date</label>
+              <input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{
+                width:"100%", padding:"10px 12px", borderRadius:9, border:`1.5px solid ${P.lightGold}`,
+                background:P.white, fontFamily:"'DM Sans',sans-serif", fontSize:13, color:P.darkText,
+                outline:"none", boxSizing:"border-box" }} />
+            </div>
+            <div>
+              <label style={lbl}>Platform</label>
+              <select value={platform} onChange={e=>setPlatform(e.target.value)} style={{
+                width:"100%", padding:"10px 12px", borderRadius:9, border:`1.5px solid ${P.lightGold}`,
+                background:P.white, fontFamily:"'DM Sans',sans-serif", fontSize:13, color:P.darkText, outline:"none" }}>
+                {PLATFORMS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <Input label="Country" value={country} onChange={setCountry} />
+
+          <div style={{ display:"flex", gap:10, marginTop:6 }}>
+            <button onClick={onClose} style={{ flex:1, padding:"11px", borderRadius:10,
+              border:`1px solid ${P.lightGold}`, background:"none", cursor:"pointer",
+              fontFamily:"'DM Sans',sans-serif", fontSize:13, fontWeight:600, color:P.darkGreen }}>
+              Cancel
+            </button>
+            <button onClick={save} style={{ flex:1, padding:"11px", borderRadius:10, border:"none",
+              background:P.darkGreen, color:P.cream, cursor:"pointer",
+              fontFamily:"'DM Sans',sans-serif", fontSize:13, fontWeight:700 }}>
+              Save Changes
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1250,17 +1371,54 @@ function UploadFlow({ brands, onAdd }) {
 }
 
 // ── Post Card ─────────────────────────────────────────────────────────────
-function PostCard({ post, brands, onClick }) {
+function PostCard({ post, brands, onClick, onEdit, onDelete, onReschedule }) {
   const pl    = PLATFORMS.find(x=>x.id===post.platform);
   const t     = TONES.find(x=>x.id===post.tone);
   const brand = brands.find(b=>b.id===post.brandId);
+  const [hover,    setHover]    = useState(false);
+  const [reschOpen, setReschOpen] = useState(false);
+  const [newDate,  setNewDate]  = useState(post.date);
+
+  const actionBtn = {
+    width:26, height:26, borderRadius:7, border:"none", cursor:"pointer",
+    display:"flex", alignItems:"center", justifyContent:"center", fontSize:12,
+    background:"rgba(255,255,255,.92)", boxShadow:"0 1px 4px rgba(0,0,0,.2)",
+  };
+
   return (
-    <div onClick={()=>onClick(post)} style={{ background:P.white, border:`1px solid ${P.border}`,
-      borderRadius:12, overflow:"hidden", cursor:"pointer",
-      transition:"transform .18s, box-shadow .18s", boxShadow:"0 1px 6px rgba(0,0,0,.06)" }}
-      onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow="0 6px 18px rgba(0,0,0,.1)";}}
-      onMouseLeave={e=>{e.currentTarget.style.transform="none";e.currentTarget.style.boxShadow="0 1px 6px rgba(0,0,0,.06)";}}>
-      <img src={post.previewUrl} alt="" style={{ width:"100%", height:110, objectFit:"cover" }} />
+    <div
+      onClick={()=>onClick(post)}
+      onMouseEnter={e=>{ setHover(true); e.currentTarget.style.transform="translateY(-2px)"; e.currentTarget.style.boxShadow="0 6px 18px rgba(0,0,0,.1)"; }}
+      onMouseLeave={e=>{ setHover(false); setReschOpen(false); e.currentTarget.style.transform="none"; e.currentTarget.style.boxShadow="0 1px 6px rgba(0,0,0,.06)"; }}
+      style={{ background:P.white, border:`1px solid ${P.border}`,
+      borderRadius:12, overflow:"hidden", cursor:"pointer", position:"relative",
+      transition:"transform .18s, box-shadow .18s", boxShadow:"0 1px 6px rgba(0,0,0,.06)" }}>
+      <div style={{ position:"relative" }}>
+        <img src={post.previewUrl} alt="" style={{ width:"100%", height:110, objectFit:"cover" }} />
+        {hover && (
+          <div onClick={e=>e.stopPropagation()} style={{ position:"absolute", top:6, right:6,
+            display:"flex", gap:5 }}>
+            <button title="Edit" onClick={()=>onEdit(post)} style={actionBtn}>✏️</button>
+            <button title="Reschedule" onClick={()=>setReschOpen(v=>!v)} style={actionBtn}>🔁</button>
+            <button title="Delete" onClick={()=>{ if(window.confirm("Delete this post?")) onDelete(post); }}
+              style={{ ...actionBtn, color:P.red }}>🗑️</button>
+          </div>
+        )}
+        {reschOpen && (
+          <div onClick={e=>e.stopPropagation()} style={{ position:"absolute", top:38, right:6,
+            background:P.white, borderRadius:10, padding:8, boxShadow:"0 4px 16px rgba(0,0,0,.25)",
+            display:"flex", flexDirection:"column", gap:6, zIndex:5 }}>
+            <input type="date" value={newDate} onChange={e=>setNewDate(e.target.value)}
+              style={{ fontSize:11, padding:"4px 6px", borderRadius:6, border:`1px solid ${P.lightGold}`,
+                fontFamily:"'DM Sans',sans-serif" }} />
+            <button onClick={()=>{ onReschedule(post, newDate); setReschOpen(false); }} style={{
+              fontSize:11, padding:"5px 8px", borderRadius:6, border:"none", background:P.darkGreen,
+              color:P.cream, cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontWeight:600 }}>
+              Save date
+            </button>
+          </div>
+        )}
+      </div>
       <div style={{ padding:"10px 12px" }}>
         <div style={{ display:"flex", alignItems:"center", gap:5, marginBottom:5, flexWrap:"wrap" }}>
           {brand && (
@@ -1294,6 +1452,7 @@ export default function App() {
   const [calY,    setCalY]    = useState(new Date().getFullYear());
   const [calM,    setCalM]    = useState(new Date().getMonth());
   const [selPost, setSelPost] = useState(null);
+  const [editPost, setEditPost] = useState(null);
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
@@ -1314,7 +1473,7 @@ export default function App() {
     setCalY(d.getFullYear()); setCalM(d.getMonth());
     setTab("calendar");
     try {
-      await supabase.from("posts").insert({
+      const { data, error } = await supabase.from("posts").insert({
         user_id: session?.user?.id,
         brand_name: post.brand?.name,
         platform: post.platform,
@@ -1322,9 +1481,45 @@ export default function App() {
         image: post.image,
         date: post.date,
         country: post.country,
-      });
+      }).select().single();
+      if (error) throw error;
+      // Attach the Supabase row id so edit/delete/reschedule can sync back.
+      if (data?.id) setPosts(prev => prev.map(p => p.id===post.id ? { ...p, dbId:data.id } : p));
     } catch (err) {
       console.error("Failed to save post to Supabase:", err.message);
+    }
+  };
+
+  const handleDeletePost = async post => {
+    setPosts(prev => prev.filter(p => p.id !== post.id));
+    if (selPost?.id === post.id) setSelPost(null);
+    if (post.dbId) {
+      try { await supabase.from("posts").delete().eq("id", post.dbId); }
+      catch (err) { console.error("Failed to delete post from Supabase:", err.message); }
+    }
+  };
+
+  const handleReschedulePost = async (post, newDate) => {
+    setPosts(prev => prev.map(p => p.id===post.id ? { ...p, date:newDate } : p));
+    if (post.dbId) {
+      try { await supabase.from("posts").update({ date:newDate }).eq("id", post.dbId); }
+      catch (err) { console.error("Failed to reschedule post in Supabase:", err.message); }
+    }
+  };
+
+  const handleUpdatePost = async updated => {
+    setPosts(prev => prev.map(p => p.id===updated.id ? updated : p));
+    setEditPost(null);
+    if (selPost?.id === updated.id) setSelPost(updated);
+    if (updated.dbId) {
+      try {
+        await supabase.from("posts").update({
+          platform: updated.platform,
+          caption: updated.result?.captions?.[0]?.caption,
+          date: updated.date,
+          country: updated.country,
+        }).eq("id", updated.dbId);
+      } catch (err) { console.error("Failed to update post in Supabase:", err.message); }
     }
   };
 
@@ -1447,13 +1642,16 @@ export default function App() {
                   </p>
                 : <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))", gap:14 }}>
                     {[...posts].sort((a,b)=>new Date(a.date)-new Date(b.date)).map(p=>
-                      <PostCard key={p.id} post={p} brands={brands} onClick={setSelPost} />)}
+                      <PostCard key={p.id} post={p} brands={brands} onClick={setSelPost}
+                        onEdit={setEditPost} onDelete={handleDeletePost} onReschedule={handleReschedulePost} />)}
                   </div>}
             </div>
           )}
         </div>
       </div>
-      <PostModal post={selPost} brands={brands} onClose={()=>setSelPost(null)} />
+      <PostModal post={selPost} brands={brands} onClose={()=>setSelPost(null)}
+        onEdit={p=>{ setSelPost(null); setEditPost(p); }} onDelete={handleDeletePost} />
+      <PostEditModal post={editPost} onClose={()=>setEditPost(null)} onSave={handleUpdatePost} />
     </>
   );
 }
