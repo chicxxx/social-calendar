@@ -202,11 +202,13 @@ async function generateResearch(platform, country, brand, region, topic, account
   const ctx = [topicCtx, accountCtx, brandCtx].filter(Boolean).join(" ");
 
   const trendsRaw = await callClaude({
+    max_tokens: 1800,
     messages: [{ role: "user", content:
       `Social media strategist. Platform: ${platform}. Location: ${loc}. ${ctx}\n\nRespond with ONLY this JSON:\n{"audience_insights":"2 sentences about what this specific audience in ${loc} engages with on ${platform}","best_posting_times":{"weekday":"best day","time":"best local time","note":"one reason"},"trending_topics":[{"topic":"topic name","why":"why trending for ${loc} and this niche","content_angle":"specific ready-to-use post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"},{"topic":"topic name","why":"why trending","content_angle":"post idea"}],"competitor_insights":{"observation":"what similar accounts in this space do well on ${platform}","gap":"a content opportunity not yet being used in this niche"}}` }],
   });
 
   const pillarsRaw = await callClaude({
+    max_tokens: 1800,
     messages: [{ role: "user", content:
       `Social media strategist. Platform: ${platform}. Location: ${loc}. ${ctx}\n\nRespond with ONLY this JSON:\n{"content_pillars":[{"pillar":"pillar name","description":"what this covers","post_ideas":["specific idea 1","specific idea 2","specific idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]},{"pillar":"pillar name","description":"what this covers","post_ideas":["idea 1","idea 2","idea 3"]}],"hashtag_strategy":{"niche":["5 niche hashtags specific to ${loc} and this topic no hash symbol"],"mid":["5 mid-range hashtags no hash symbol"],"broad":["5 broad reach hashtags no hash symbol"]},"caption_starters":["hook opening line 1 for this audience","hook line 2","hook line 3","hook line 4","hook line 5"]}` }],
   });
