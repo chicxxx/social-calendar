@@ -1,4 +1,7 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { supabase } from "./supabase";
+import Auth from "./Auth";
+import History from "./History";
 
 const P = {
   cream: "#F5F0E8", darkGreen: "#1C3A2E", gold: "#C9A84C",
@@ -1206,12 +1209,38 @@ export default function App() {
   const [calY,    setCalY]    = useState(new Date().getFullYear());
   const [calM,    setCalM]    = useState(new Date().getMonth());
   const [selPost, setSelPost] = useState(null);
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
-  const handleAdd = post => {
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setAuthLoading(false);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleAdd = async post => {
     setPosts(prev=>[...prev,post]);
     const d=new Date(post.date);
     setCalY(d.getFullYear()); setCalM(d.getMonth());
     setTab("calendar");
+    try {
+      await supabase.from("posts").insert({
+        user_id: session?.user?.id,
+        brand_name: post.brand?.name,
+        platform: post.platform,
+        caption: post.caption,
+        image: post.image,
+        date: post.date,
+        country: post.country,
+      });
+    } catch (err) {
+      console.error("Failed to save post to Supabase:", err.message);
+    }
   };
 
   const navMonth = dir => {
@@ -1226,7 +1255,22 @@ export default function App() {
     { id:"calendar", label:"📅 Calendar"  },
     { id:"posts",    label:"🗂 All Posts" },
     { id:"research", label:"🔍 Research"  },
+    { id:"history",  label:"🕘 History"   },
   ];
+
+  if (authLoading) {
+    return (
+      <div style={{ minHeight:"100vh", background:P.cream, display:"flex",
+        alignItems:"center", justifyContent:"center", fontFamily:"'DM Sans',sans-serif",
+        color:P.muted, fontSize:13 }}>
+        Loading…
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <Auth />;
+  }
 
   return (
     <>
@@ -1261,6 +1305,12 @@ export default function App() {
               padding:"4px 12px", fontSize:11, color:P.lightGold, fontWeight:600 }}>
               {posts.length} post{posts.length!==1?"s":""}
             </div>
+            <button onClick={()=>supabase.auth.signOut()} style={{
+              background:"none", border:`1px solid ${P.lightGold}55`, borderRadius:8,
+              padding:"4px 10px", fontSize:11, color:P.lightGold, fontWeight:600,
+              cursor:"pointer", fontFamily:"'DM Sans',sans-serif" }}>
+              Sign out
+            </button>
           </div>
         </div>
 
@@ -1287,6 +1337,7 @@ export default function App() {
           {tab==="brands"   && <BrandsPanel brands={brands} setBrands={setBrands} />}
           {tab==="upload"   && <UploadFlow brands={brands} onAdd={handleAdd} />}
           {tab==="research" && <ResearchPanel brands={brands} />}
+          {tab==="history"  && <History />}
           {tab==="calendar" && (
             <div style={{ background:P.white, borderRadius:16, padding:22,
               border:`1px solid ${P.border}`, boxShadow:"0 2px 10px rgba(0,0,0,.04)" }}>
